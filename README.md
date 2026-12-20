@@ -11,6 +11,8 @@ Goal on Wall is a Flutter app that generates stunning, personalised wallpapers â
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/adityakhadsecode/goal-on-wall?style=flat-square)](https://github.com/adityakhadsecode/goal-on-wall/stargazers)
 
+[Download the Android beta](https://github.com/adityakhadsecode/goal-on-wall/releases)
+
 </div>
 
 ---
