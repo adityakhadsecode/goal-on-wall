@@ -54,6 +54,12 @@ Every calendar has its own colours (ten ready-made sets, or colour each part you
 - **Details** has milestones with their dates, and duplicate, share and delete.
 - **Settings**: five wall colours, light and dark, the daily refresh, and a shortcut to the battery setting that some phones need for it.
 
+### The widget
+
+![The widget at three sizes, light and dark](docs/widget.png)
+
+Today's page for your home screen: the same count as the app's Today page, in the same colours, at any size from 2 × 2 up. It turns over at midnight by itself. Add it from Settings, or hold an empty spot on the home screen and choose Widgets.
+
 Your name, birthday and calendars stay on the phone. The app does not have the internet permission.
 
 ---
@@ -67,7 +73,7 @@ flutter pub get
 flutter run
 ```
 
-`flutter build apk --release` signs with your local debug key. Android only installs an update signed with the same key as the version already on the phone.
+To make a release other people can update to, see [docs/releasing.md](docs/releasing.md). It needs a permanent signing key; without one, `flutter build apk --release` uses your local debug key.
 
 There is also a web build for trying the app out. Browsers cannot set a wallpaper, so there it saves the image instead.
 
@@ -83,9 +89,18 @@ lib/
 ├── theme/        # Wall paints, type, wallpaper colours
 ├── screens/
 └── widgets/
+packages/goal_on_wall_android/   # Sets the wallpaper, draws the home-screen widget. Java
 ```
 
-Built with [Provider](https://pub.dev/packages/provider), [WorkManager](https://pub.dev/packages/workmanager), [wallpaper_manager_flutter](https://pub.dev/packages/wallpaper_manager_flutter) and [share_plus](https://pub.dev/packages/share_plus). Set in [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License).
+The tests run with `flutter test`. The Android code has its own:
+
+```bash
+cd android && ./gradlew :goal_on_wall_android:testDebugUnitTest
+```
+
+The widget counts for itself in Java, so it can turn the page without starting Flutter. `packages/goal_on_wall_android/test_cases/counts.json` holds both sides to the same answers.
+
+Built with [Provider](https://pub.dev/packages/provider), [WorkManager](https://pub.dev/packages/workmanager) and [share_plus](https://pub.dev/packages/share_plus). Set in [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License).
 
 ---
 
@@ -104,6 +119,7 @@ A new interface, and a rebuilt core underneath it. Saved calendars, settings and
 - Save a calendar without setting it as the wallpaper. Duplicate it. Undo a delete.
 - Set the home screen on its own, as well as the lock screen or both.
 - Wallpapers stay clear of the lock-screen clock.
+- **A home-screen widget** with today's page, in your wall colour.
 - Milestones with dates, deadlines on the year map, "Redraw now", and an app icon.
 
 **Fixed**
@@ -124,6 +140,8 @@ A new interface, and a rebuilt core underneath it. Saved calendars, settings and
 **Changed**
 
 - The separate month-label colour is now part of the text colour.
+- Wallpapers are set by the app's own code instead of a plugin last updated in April 2025.
+- Releases can be signed with a permanent key.
 - Needs Flutter 3.47 or newer. Gradle 9.5, Android Gradle Plugin 9.3 and Kotlin 2.4.
 
 ### v1.11.0-beta (2026-11-07)
@@ -232,7 +250,7 @@ A new interface, and a rebuilt core underneath it. Saved calendars, settings and
 - [x] More visual styles (Dial, Number, Ruler)
 - [x] Light and dark appearance
 - [ ] Cloud backup of configurations
-- [ ] Home screen widget support
+- [x] Home screen widget support
 
 ---
 
