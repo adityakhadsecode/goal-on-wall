@@ -1,120 +1,65 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:wallpaper_manager_flutter/wallpaper_manager_flutter.dart';
 
-import '../models/wallpaper_config.dart';
-import '../painters/dot_wallpaper_painter.dart';
-import '../painters/flow_wallpaper_painter.dart';
+import '../models/wall_calendar.dart';
+import '../painters/wallpaper_painter.dart';
 
-/// Renders [WallpaperData] to a PNG image and sets it as the Android lock screen.
+/// Draws wallpapers to PNG and hands them to the phone.
 class WallpaperService {
-  /// Renders the dot wallpaper to raw PNG bytes at phone resolution.
-  static Future<Uint8List> renderToPng({
-    required WallpaperData data,
-    required Color pastColor,
-    required Color todayColor,
-    required Color futureColor,
-    required Color labelColor,
-    required Color monthLabelColor,
-    required double width,
-    required double height,
-    Color bgColor = const Color(0xFF0D0D0D),
-    bool showCaption = true,
-    bool showTodayGlow = true,
-    bool showPercent = true,
+  /// Only Android lets an app set the wallpaper.
+  static bool get canSetWallpaper =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static Future<Uint8List> render({
+    required WallCalendar calendar,
+    required DateTime today,
+    required ui.Size size,
   }) async {
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(
-      recorder,
-      Rect.fromLTWH(0, 0, width, height),
-    );
-
-    final CustomPainter painter;
-    if (data.wallpaperTheme == WallpaperTheme.flow) {
-      painter = FlowWallpaperPainter(
-        data: data,
-        pastColor: pastColor,
-        todayColor: todayColor,
-        futureColor: futureColor,
-        bgColor: bgColor,
-        labelColor: labelColor,
-        monthLabelColor: monthLabelColor,
-        showCaption: showCaption,
-        showTodayGlow: showTodayGlow,
-        showPercent: showPercent,
-      );
-    } else {
-      painter = DotWallpaperPainter(
-        data: data,
-        pastColor: pastColor,
-        todayColor: todayColor,
-        futureColor: futureColor,
-        bgColor: bgColor,
-        labelColor: labelColor,
-        monthLabelColor: monthLabelColor,
-        showCaption: showCaption,
-        showTodayGlow: showTodayGlow,
-        showPercent: showPercent,
-      );
-    }
-
-    painter.paint(canvas, Size(width, height));
-
+    WallpaperPainter(
+      calendar: calendar,
+      today: today,
+    ).paint(ui.Canvas(recorder), size);
     final picture = recorder.endRecording();
-    final image = await picture.toImage(width.toInt(), height.toInt());
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    return byteData!.buffer.asUint8List();
+    final image = await picture.toImage(
+      size.width.round(),
+      size.height.round(),
+    );
+    picture.dispose();
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    return bytes!.buffer.asUint8List();
   }
 
-  /// Writes [pngBytes] to a temp file and sets it as the Android lock screen.
-  /// Throws a [WallpaperServiceException] with a user-friendly message on failure.
-  static Future<void> setAsLockScreen(Uint8List pngBytes) async {
-    if (!Platform.isAndroid) {
-      throw WallpaperServiceException(
-        'Setting the lock screen wallpaper is only supported on Android.',
-      );
-    }
-    try {
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/gow_wallpaper.png');
-      await file.writeAsBytes(pngBytes);
-      await WallpaperManagerFlutter()
-          .setWallpaper(file, WallpaperManagerFlutter.lockScreen);
-    } catch (e) {
-      throw WallpaperServiceException(
-        'Could not set wallpaper: ${e.toString()}',
-      );
-    }
+  static Future<void> setWallpaper(Uint8List png, ScreenTarget target) async {
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/gow_wallpaper.png');
+    await file.writeAsBytes(png, flush: true);
+    final ok = await WallpaperManagerFlutter().setWallpaper(
+      file,
+      switch (target) {
+        ScreenTarget.lock => WallpaperManagerFlutter.lockScreen,
+        ScreenTarget.home => WallpaperManagerFlutter.homeScreen,
+        ScreenTarget.both => WallpaperManagerFlutter.bothScreens,
+      },
+    );
+    if (!ok) throw Exception('The phone refused the wallpaper.');
   }
 
-  /// Sets wallpaper on both lock screen and home screen.
-  static Future<void> setAsBothScreens(Uint8List pngBytes) async {
-    if (!Platform.isAndroid) {
-      throw WallpaperServiceException(
-        'Setting wallpaper is only supported on Android.',
-      );
-    }
-    try {
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/gow_wallpaper.png');
-      await file.writeAsBytes(pngBytes);
-      await WallpaperManagerFlutter()
-          .setWallpaper(file, WallpaperManagerFlutter.bothScreens);
-    } catch (e) {
-      throw WallpaperServiceException(
-        'Could not set wallpaper: ${e.toString()}',
-      );
-    }
+  /// Opens the share sheet with the image. In browsers without one, the
+  /// image is downloaded instead.
+  static Future<void> share(Uint8List png, {required String text}) async {
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile.fromData(png, mimeType: 'image/png')],
+        fileNameOverrides: ['goal-on-wall.png'],
+        text: text,
+      ),
+    );
   }
-}
-
-class WallpaperServiceException implements Exception {
-  const WallpaperServiceException(this.message);
-  final String message;
-  @override
-  String toString() => message;
 }

@@ -1,152 +1,241 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Stated corner-radius scale — the only radii allowed in app chrome.
-///
-/// sm 8 = small chips/tags · md 12 = inputs & icon tiles ·
-/// lg 16 = buttons & standard cards · xl 24 = hero cards, sheets, dialogs,
-/// bottom nav. Badges/pills/progress bars are full pills (StadiumBorder /
-/// circular(999)). Device-frame mock parts are exempt (hardware depiction).
-class AppRadius {
-  static const double sm = 8;
-  static const double md = 12;
-  static const double lg = 16;
-  static const double xl = 24;
+import 'type.dart';
+import 'wall_paint.dart';
+
+/// Paper has crisp corners.
+const sheetRadius = BorderRadius.all(Radius.circular(6));
+
+extension AppThemeContext on BuildContext {
+  Shades get shades => Theme.of(this).extension<Shades>()!;
+
+  /// Text on paper.
+  TextTheme get text => Theme.of(this).textTheme;
+
+  /// Text straight on the wall.
+  TextTheme get wallText {
+    final s = shades;
+    return text.apply(bodyColor: s.onWall, displayColor: s.onWall);
+  }
 }
 
-/// Defines a custom color palette for the app themes.
-///
-/// Color roles:
-/// - [primaryLight] — THE interactive accent. CTAs, active tabs, selection
-///   borders, progress, section labels. One accent, locked.
-/// - [primary] — dark tone of the same hue for solid button fills and
-///   icon-tile tints.
-/// - [accent] — "today" marker inside calendar art (dot grids, rings,
-///   painters) only. Never for chrome text, buttons, or tab states.
-class AppColorPalette {
-  final String name;
-  final Color deepBackground;
-  final Color cardBackground;
-  final Color surfaceColor;
-  final Color primary;
-  final Color primaryLight;
-  final Color accent;
-  final Color textPrimary;
-  final Color textSecondary;
-  final Color textMuted;
-  final Color borderColor;
-  final Color navBackground;
-  final List<Color> vineGradient;
-  final List<Color> buttonGradient;
+ThemeData buildTheme(WallPaint paint, Brightness brightness) {
+  final s = paint.shades(brightness);
+  final text = TextTheme(
+    headlineLarge: archivo(size: 32, weight: 750, height: 1.1, spacing: -0.4),
+    headlineSmall: archivo(size: 24, weight: 700, height: 1.15, spacing: -0.2),
+    titleLarge: archivo(size: 20, weight: 700, height: 1.2),
+    titleMedium: archivo(size: 16, weight: 650, height: 1.3),
+    titleSmall: archivo(size: 14, weight: 650, height: 1.3),
+    bodyLarge: archivo(size: 16, height: 1.45),
+    bodyMedium: archivo(size: 14.5, height: 1.45),
+    bodySmall: archivo(size: 13, weight: 480, height: 1.35),
+    labelLarge: archivo(size: 15.5, weight: 650, height: 1.2),
+    labelMedium: archivo(size: 13, weight: 600, height: 1.2),
+    labelSmall: archivo(size: 11.5, weight: 600, height: 1.2),
+  ).apply(bodyColor: s.ink, displayColor: s.ink);
 
-  const AppColorPalette({
-    required this.name,
-    required this.deepBackground,
-    required this.cardBackground,
-    required this.surfaceColor,
-    required this.primary,
-    required this.primaryLight,
-    required this.accent,
-    required this.textPrimary,
-    required this.textSecondary,
-    required this.textMuted,
-    required this.borderColor,
-    required this.navBackground,
-    required this.vineGradient,
-    required this.buttonGradient,
-  });
+  final scheme = ColorScheme(
+    brightness: brightness,
+    primary: s.ink,
+    onPrimary: s.sheet,
+    secondary: s.ink,
+    onSecondary: s.sheet,
+    secondaryContainer: s.rule,
+    onSecondaryContainer: s.ink,
+    error: s.today,
+    onError: s.sheet,
+    surface: s.sheet,
+    onSurface: s.ink,
+    onSurfaceVariant: s.inkSoft,
+    surfaceContainerHigh: s.sheet,
+    surfaceContainerHighest: s.rule,
+    outline: s.inkSoft,
+    outlineVariant: s.rule,
+  );
+
+  const buttonShape = RoundedRectangleBorder(borderRadius: sheetRadius);
+  final field = OutlineInputBorder(
+    borderRadius: sheetRadius,
+    borderSide: BorderSide(color: s.inkSoft.withValues(alpha: 0.55)),
+  );
+
+  return ThemeData(
+    brightness: brightness,
+    colorScheme: scheme,
+    fontFamily: appFont,
+    textTheme: text,
+    extensions: [s],
+    scaffoldBackgroundColor: s.wall,
+    canvasColor: s.sheet,
+    splashFactory: InkSparkle.splashFactory,
+    appBarTheme: AppBarTheme(
+      backgroundColor: s.wall,
+      foregroundColor: s.onWall,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleTextStyle: text.titleLarge!.copyWith(color: s.onWall),
+      systemOverlayStyle: overlayFor(s),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: s.ink,
+        foregroundColor: s.sheet,
+        disabledBackgroundColor: s.rule,
+        disabledForegroundColor: s.inkSoft,
+        minimumSize: const Size(64, 52),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        shape: buttonShape,
+        textStyle: text.labelLarge,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style:
+          OutlinedButton.styleFrom(
+            foregroundColor: s.ink,
+            disabledForegroundColor: s.inkSoft,
+            minimumSize: const Size(64, 52),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            shape: buttonShape,
+            textStyle: text.labelLarge,
+          ).copyWith(
+            side: WidgetStateProperty.resolveWith(
+              (states) => BorderSide(
+                color: states.contains(WidgetState.disabled) ? s.rule : s.ink,
+                width: 1.5,
+              ),
+            ),
+          ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: s.ink,
+        minimumSize: const Size(48, 48),
+        shape: buttonShape,
+        textStyle: text.labelLarge,
+      ),
+    ),
+    inputDecorationTheme: InputDecorationThemeData(
+      border: field,
+      enabledBorder: field,
+      focusedBorder: field.copyWith(
+        borderSide: BorderSide(color: s.ink, width: 2),
+      ),
+      labelStyle: text.bodyLarge!.copyWith(color: s.inkSoft),
+      floatingLabelStyle: text.bodyMedium!.copyWith(color: s.ink),
+      hintStyle: text.bodyLarge!.copyWith(color: s.inkSoft),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? s.sheet : s.inkSoft,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? s.ink : Colors.transparent,
+      ),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? s.ink : s.inkSoft,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: const WidgetStatePropertyAll(buttonShape),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 5),
+        ),
+        textStyle: WidgetStatePropertyAll(text.labelMedium),
+        side: WidgetStatePropertyAll(BorderSide(color: s.ink, width: 1.5)),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? s.sheet : s.ink,
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? s.ink
+              : Colors.transparent,
+        ),
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: s.sheet,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      dragHandleColor: s.inkSoft.withValues(alpha: 0.5),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+      ),
+      constraints: const BoxConstraints(maxWidth: 560),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: s.sheet,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(10)),
+      ),
+      titleTextStyle: text.titleLarge,
+      contentTextStyle: text.bodyMedium!.copyWith(color: s.inkSoft),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: s.sheet,
+      surfaceTintColor: Colors.transparent,
+      headerBackgroundColor: s.ink,
+      headerForegroundColor: s.sheet,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(10)),
+      ),
+      headerHeadlineStyle: text.headlineSmall,
+      headerHelpStyle: text.bodyMedium,
+      dayStyle: text.bodyMedium,
+      weekdayStyle: text.labelMedium,
+      yearStyle: text.bodyLarge,
+      todayForegroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? s.sheet : s.today,
+      ),
+      todayBorder: BorderSide(color: s.today, width: 1.5),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: s.ink,
+      contentTextStyle: text.bodyMedium!.copyWith(color: s.sheet),
+      actionTextColor: s.sheet,
+      shape: buttonShape,
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(color: s.ink, borderRadius: sheetRadius),
+      textStyle: text.bodySmall!.copyWith(color: s.sheet),
+    ),
+    dividerTheme: DividerThemeData(color: s.rule, thickness: 1, space: 1),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: s.ink),
+    popupMenuTheme: PopupMenuThemeData(
+      color: s.sheet,
+      surfaceTintColor: Colors.transparent,
+      shape: buttonShape,
+      textStyle: text.bodyLarge,
+    ),
+  );
 }
 
-class AppThemes {
-  static const forest = AppColorPalette(
-    name: 'Forest',
-    deepBackground: Color(0xFF050805),
-    cardBackground: Color(0xFF0F1810),
-    surfaceColor: Color(0xFF241A12),
-    primary: Color(0xFF586935),
-    primaryLight: Color(0xFF9EC043),
-    accent: Color(0xFFE8A838),
-    textPrimary: Color(0xFFEDE8E3),
-    textSecondary: Color(0xFFA8A29E),
-    textMuted: Color(0xFF78716C),
-    borderColor: Color(0x0DFFFFFF),
-    navBackground: Color(0xD90F1810),
-    vineGradient: [Color(0xFF586935), Color(0xFF9EC043), Color(0xFFE8A838)],
-    buttonGradient: [Color(0xFF586935), Color(0xFF9EC043)],
-  );
-
-  static const ocean = AppColorPalette(
-    name: 'Ocean',
-    deepBackground: Color(0xFF030B14),
-    cardBackground: Color(0xFF0A1929),
-    surfaceColor: Color(0xFF0D2137),
-    primary: Color(0xFF1565C0),
-    primaryLight: Color(0xFF42A5F5),
-    accent: Color(0xFF00E5FF),
-    textPrimary: Color(0xFFE3F2FD),
-    textSecondary: Color(0xFF90A4AE),
-    textMuted: Color(0xFF546E7A),
-    borderColor: Color(0x0DFFFFFF),
-    navBackground: Color(0xD90A1929),
-    vineGradient: [Color(0xFF1565C0), Color(0xFF42A5F5), Color(0xFF00E5FF)],
-    buttonGradient: [Color(0xFF1565C0), Color(0xFF42A5F5)],
-  );
-
-  static const sunset = AppColorPalette(
-    name: 'Sunset',
-    deepBackground: Color(0xFF0A0506),
-    cardBackground: Color(0xFF1A0E10),
-    surfaceColor: Color(0xFF2D1518),
-    primary: Color(0xFFD84315),
-    primaryLight: Color(0xFFFF7043),
-    accent: Color(0xFFFFAB40),
-    textPrimary: Color(0xFFFBE9E7),
-    textSecondary: Color(0xFFBCAAA4),
-    textMuted: Color(0xFF8D6E63),
-    borderColor: Color(0x0DFFFFFF),
-    navBackground: Color(0xD91A0E10),
-    vineGradient: [Color(0xFFD84315), Color(0xFFFF7043), Color(0xFFFFAB40)],
-    buttonGradient: [Color(0xFFD84315), Color(0xFFFF7043)],
-  );
-
-  static const midnight = AppColorPalette(
-    name: 'Midnight',
-    deepBackground: Color(0xFF05020A),
-    cardBackground: Color(0xFF0D0618),
-    surfaceColor: Color(0xFF1A0D2E),
-    primary: Color(0xFF7C4DFF),
-    primaryLight: Color(0xFFB388FF),
-    accent: Color(0xFFE040FB),
-    textPrimary: Color(0xFFEDE7F6),
-    textSecondary: Color(0xFF9FA8DA),
-    textMuted: Color(0xFF5C6BC0),
-    borderColor: Color(0x0DFFFFFF),
-    navBackground: Color(0xD90D0618),
-    vineGradient: [Color(0xFF7C4DFF), Color(0xFFB388FF), Color(0xFFE040FB)],
-    buttonGradient: [Color(0xFF7C4DFF), Color(0xFFB388FF)],
-  );
-
-  static const rose = AppColorPalette(
-    name: 'Rose',
-    deepBackground: Color(0xFF080305),
-    cardBackground: Color(0xFF1A0A12),
-    surfaceColor: Color(0xFF2D1320),
-    primary: Color(0xFFC2185B),
-    primaryLight: Color(0xFFF06292),
-    accent: Color(0xFFFFCDD2),
-    textPrimary: Color(0xFFFCE4EC),
-    textSecondary: Color(0xFFCE93D8),
-    textMuted: Color(0xFF8E6B7A),
-    borderColor: Color(0x0DFFFFFF),
-    navBackground: Color(0xD91A0A12),
-    vineGradient: [Color(0xFFC2185B), Color(0xFFF06292), Color(0xFFFFCDD2)],
-    buttonGradient: [Color(0xFFC2185B), Color(0xFFF06292)],
-  );
-
-  static List<AppColorPalette> get allThemes => [
-        forest,
-        ocean,
-        sunset,
-        midnight,
-        rose,
-      ];
+/// Status and navigation bar icons that stay legible on the wall.
+SystemUiOverlayStyle overlayFor(Shades s) {
+  final darkWall =
+      ThemeData.estimateBrightnessForColor(s.wall) == Brightness.dark;
+  return (darkWall ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+      .copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarContrastEnforced: false,
+      );
 }
+
+/// A filled button for use directly on the wall.
+ButtonStyle onWallFilled(Shades s) =>
+    FilledButton.styleFrom(backgroundColor: s.onWall, foregroundColor: s.wall);
+
+ButtonStyle onWallOutlined(Shades s) => OutlinedButton.styleFrom(
+  foregroundColor: s.onWall,
+  side: BorderSide(color: s.onWallSoft, width: 1.5),
+);
