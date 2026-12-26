@@ -54,7 +54,7 @@ Every calendar has its own colours (ten ready-made sets, or colour each part you
 - **Details** has milestones with their dates, and duplicate, share and delete.
 - **Settings**: five wall colours, light and dark, the daily refresh, and a shortcut to the battery setting that some phones need for it.
 
-Your name, birthday and calendars stay on the phone. The app asks for no network access.
+Your name, birthday and calendars stay on the phone. The app does not have the internet permission.
 
 ---
 
@@ -119,6 +119,7 @@ A new interface, and a rebuilt core underneath it. Saved calendars, settings and
 - The life page showed a made-up age when no birthday was set. A name or birthday could not be removed.
 - Preview and Settings crashed on the web.
 - The app's font never loaded in release builds.
+- The refresh could stop early on Android 16; fixed by a newer WorkManager plugin.
 
 **Changed**
 

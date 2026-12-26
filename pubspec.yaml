@@ -14,14 +14,14 @@ dependencies:
 
   intl: ^0.20.2
   material_ui: ^1.14.0
-  package_info_plus: ^8.0.0
+  package_info_plus: ^10.2.2
   path_provider: ^2.1.5
   provider: ^6.1.5+1
-  share_plus: ^12.0.1
+  share_plus: ^13.3.1
   shared_preferences: ^2.5.2
   url_launcher: ^6.3.0
   wallpaper_manager_flutter: ^1.0.1
-  workmanager: ^0.9.0
+  workmanager: ^0.10.11
 
 dev_dependencies:
   flutter_test:
