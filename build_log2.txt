@@ -1,6 +1,0 @@
-Unblock-File: The filename, directory name, or volume label syntax is incorrect. : 'S:\Manual\flutter\bin\internal\update_engine_version.ps1:Zone.Identifier'.
-Running Gradle task 'assembleRelease'...                        
-Unblock-File: The filename, directory name, or volume label syntax is incorrect. : 'S:\Manual\flutter\bin\internal\update_engine_version.ps1:Zone.Identifier'.
-Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 7968 bytes (99.5% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
-Running Gradle task 'assembleRelease'...                          339.4s
-ΓêÜ Built build\app\outputs\flutter-apk\app-release.apk (48.9MB)

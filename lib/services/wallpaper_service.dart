@@ -1,10 +1,8 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:goal_on_wall_android/goal_on_wall_android.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:wallpaper_manager_flutter/wallpaper_manager_flutter.dart';
 
 import '../models/wall_calendar.dart';
 import '../painters/wallpaper_painter.dart';
@@ -36,20 +34,13 @@ class WallpaperService {
     return bytes!.buffer.asUint8List();
   }
 
-  static Future<void> setWallpaper(Uint8List png, ScreenTarget target) async {
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/gow_wallpaper.png');
-    await file.writeAsBytes(png, flush: true);
-    final ok = await WallpaperManagerFlutter().setWallpaper(
-      file,
-      switch (target) {
-        ScreenTarget.lock => WallpaperManagerFlutter.lockScreen,
-        ScreenTarget.home => WallpaperManagerFlutter.homeScreen,
-        ScreenTarget.both => WallpaperManagerFlutter.bothScreens,
-      },
-    );
-    if (!ok) throw Exception('The phone refused the wallpaper.');
-  }
+  /// Throws when the phone does not take it.
+  static Future<void> setWallpaper(Uint8List png, ScreenTarget target) =>
+      GoalOnWallAndroid.setWallpaper(
+        png,
+        lock: target != ScreenTarget.home,
+        home: target != ScreenTarget.lock,
+      );
 
   /// Opens the share sheet with the image. In browsers without one, the
   /// image is downloaded instead.

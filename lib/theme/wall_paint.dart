@@ -29,6 +29,9 @@ class Shades extends ThemeExtension<Shades> {
   final Color rule;
   final Color today;
 
+  /// The strip a pad of paper hangs from.
+  Color get binding => sheet.computeLuminance() > 0.4 ? ink : rule;
+
   @override
   Shades copyWith() => this;
 

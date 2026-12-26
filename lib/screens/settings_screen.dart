@@ -8,6 +8,7 @@ import '../models/progress.dart';
 import '../providers/calendars_model.dart';
 import '../providers/settings_model.dart';
 import '../services/battery_service.dart';
+import '../services/home_widget.dart';
 import '../services/wallpaper_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/wall_paint.dart';
@@ -29,6 +30,7 @@ class SettingsScreen extends StatelessWidget {
       if (WallpaperService.canSetWallpaper) ...[
         const WallHeading('Wallpaper'),
         const _Refresh(),
+        const _AddWidget(),
       ],
       const WallHeading('About'),
       const _About(),
@@ -320,6 +322,67 @@ class _RefreshState extends State<_Refresh> with WidgetsBindingObserver {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Offers the home-screen widget where the phone lets apps do that.
+class _AddWidget extends StatefulWidget {
+  const _AddWidget();
+
+  @override
+  State<_AddWidget> createState() => _AddWidgetState();
+}
+
+class _AddWidgetState extends State<_AddWidget> {
+  bool _offered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    HomeWidget.canAdd().then((v) {
+      if (mounted) setState(() => _offered = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.shades;
+    final t = context.text;
+    final soft = t.bodyMedium!.copyWith(color: s.inkSoft);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const WallHeading('Home screen widget'),
+        PaperSheet(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: _offered
+              ? ListTile(
+                  title: Text('Add the widget', style: t.titleMedium),
+                  subtitle: Text(
+                    'Shows the count from your Today page',
+                    style: soft,
+                  ),
+                  trailing: Icon(Icons.add, color: s.ink),
+                  onTap: () async {
+                    if (!await HomeWidget.add() && context.mounted) {
+                      showNote(
+                        context,
+                        'Hold an empty spot on your home screen to add it.',
+                      );
+                    }
+                  },
+                )
+              : ListTile(
+                  title: Text('Today’s page', style: t.titleMedium),
+                  subtitle: Text(
+                    'Hold an empty spot on your home screen, choose Widgets, '
+                    'and look for Goal on Wall.',
+                    style: soft,
+                  ),
+                ),
+        ),
+      ],
     );
   }
 }

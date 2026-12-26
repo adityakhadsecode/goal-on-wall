@@ -1,11 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.SET_WALLPAPER" />
-    <!-- Requested by the wallpaper plugin, but only needed to read the old
-         wallpaper, which this app never does. -->
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        tools:node="remove" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:label="Goal on Wall"
         android:name="${applicationName}"

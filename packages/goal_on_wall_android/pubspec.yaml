@@ -1,0 +1,19 @@
+name: goal_on_wall_android
+description: The Android side of Goal on Wall. Sets the wallpaper and draws the home-screen widget.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.goalonwall.android
+        pluginClass: GoalOnWallPlugin

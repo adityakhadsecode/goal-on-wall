@@ -41,6 +41,30 @@ class CalendarsModel extends ChangeNotifier {
   WallCalendar? get activeCalendar =>
       _active == null ? null : byId(_active!.calendarId);
 
+  /// Soonest deadline first, then what is already over, then lives and years.
+  List<WallCalendar> get upNext {
+    (int, int) rank(WallCalendar c) {
+      if (!c.type.isCountdown) return (2, 0);
+      final p = c.progressOn(_today);
+      return p.phase == Phase.finished
+          ? (1, p.daysSinceEnd)
+          : (0, daysBetween(_today, p.end));
+    }
+
+    return [..._calendars]..sort((a, b) {
+      final x = rank(a), y = rank(b);
+      return x.$1 != y.$1 ? x.$1 - y.$1 : x.$2 - y.$2;
+    });
+  }
+
+  /// The calendar on the front page and the home-screen widget: the one on
+  /// the phone, else the nearest saved one, else the current year, so there
+  /// is always a real sheet on the wall. Its id is empty when it is not saved.
+  WallCalendar get front =>
+      activeCalendar ??
+      upNext.firstOrNull ??
+      WallCalendar(id: '', type: CalendarType.year, start: _today, end: _today);
+
   /// When the wallpaper was last drawn.
   DateTime? get appliedAt => _appliedAt;
 
