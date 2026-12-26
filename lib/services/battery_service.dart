@@ -1,34 +1,34 @@
 import 'package:flutter/services.dart';
 
-/// Bridges to Android battery-optimization state via [MainActivity] so the
-/// daily wallpaper refresh survives aggressive OEM battery managers
-/// (Xiaomi, Oppo, OnePlus, etc.).
+/// Android's battery-optimisation state, via MainActivity. Aggressive battery
+/// managers (Xiaomi, Oppo, OnePlus) otherwise stop the daily refresh.
 class BatteryService {
   static const _channel = MethodChannel('goal_on_wall/battery');
 
-  /// Whether the app is exempt from Doze / battery optimization. Returns
-  /// true on non-Android platforms where there is nothing to exempt.
-  static Future<bool> isIgnoringOptimizations() async {
+  /// Null when it cannot be told, e.g. on other platforms.
+  static Future<bool?> isUnrestricted() async {
     try {
       return await _channel.invokeMethod<bool>(
-            'isIgnoringBatteryOptimizations',
-          ) ??
-          true;
+        'isIgnoringBatteryOptimizations',
+      );
     } on PlatformException {
-      return true;
+      return null;
     } on MissingPluginException {
-      return true;
+      return null;
     }
   }
 
-  /// Opens the system battery-optimization settings list.
-  static Future<void> openOptimizationSettings() async {
+  /// False when the phone has no such settings screen.
+  static Future<bool> openSettings() async {
     try {
-      await _channel.invokeMethod('openBatteryOptimizationSettings');
+      return await _channel.invokeMethod<bool>(
+            'openBatteryOptimizationSettings',
+          ) ??
+          false;
     } on PlatformException {
-      // Settings screen unavailable on this device/OS shape
+      return false;
     } on MissingPluginException {
-      // Non-Android platform
+      return false;
     }
   }
 }

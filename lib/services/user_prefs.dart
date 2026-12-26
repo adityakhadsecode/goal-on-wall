@@ -1,128 +1,65 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Manages user-level preferences (birthdate, auto-wallpaper, etc.)
-/// separate from the active wallpaper configuration.
+import '../models/progress.dart';
+
+/// Preferences that belong to the person rather than to one calendar.
+/// Keys written by earlier versions keep their names.
 class UserPrefs {
   static const _keyBirthDate = 'gow_birthDate';
   static const _keyUserName = 'gow_userName';
-  static const _keyAutoSetWallpaper = 'gow_autoSetWallpaper';
-  static const _keyThemeName = 'gow_themeName';
-  static const _keyShowCaption = 'gow_showCaption';
-  static const _keyShowTodayGlow = 'gow_showTodayGlow';
-  static const _keyShowPercent = 'gow_showPercent';
-  static const _keyWallpaperTodayColor = 'gow_wallpaperTodayColor';
-  static const _keyWallpaperLabelColor = 'gow_wallpaperLabelColor';
-  static const _keyWallpaperMonthLabelColor = 'gow_wallpaperMonthLabelColor';
+  static const _keyDailyRefresh = 'gow_autoSetWallpaper';
+  static const _keyPaint = 'gow_themeName';
+  static const _keyAppearance = 'gow_appearance';
+  static const _keyLastOpened = 'gow_lastOpened';
 
-  /// Returns the saved [DateTime] birthdate, or `null` if none is saved.
+  static Future<SharedPreferences> get _prefs =>
+      SharedPreferences.getInstance();
+
   static Future<DateTime?> getBirthDate() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_keyBirthDate);
-    if (raw == null) return null;
-    return DateTime.tryParse(raw);
+    final raw = (await _prefs).getString(_keyBirthDate);
+    return raw == null ? null : DateTime.tryParse(raw);
   }
 
-  /// Saves [date] (year/month/day only) as the user's birthdate.
-  static Future<void> saveBirthDate(DateTime date) async {
-    final prefs = await SharedPreferences.getInstance();
-    // Store only the date portion
-    final normalized = DateTime(date.year, date.month, date.day);
-    await prefs.setString(_keyBirthDate, normalized.toIso8601String());
+  static Future<void> saveBirthDate(DateTime? date) async {
+    final prefs = await _prefs;
+    if (date == null) {
+      await prefs.remove(_keyBirthDate);
+    } else {
+      await prefs.setString(_keyBirthDate, dateOnly(date).toIso8601String());
+    }
   }
 
-  /// Clears the saved birthdate.
-  static Future<void> clearBirthDate() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_keyBirthDate);
+  static Future<String> getUserName() async =>
+      (await _prefs).getString(_keyUserName) ?? '';
+
+  static Future<void> saveUserName(String name) async =>
+      (await _prefs).setString(_keyUserName, name);
+
+  static Future<bool> getDailyRefresh() async =>
+      (await _prefs).getBool(_keyDailyRefresh) ?? true;
+
+  static Future<void> saveDailyRefresh(bool on) async =>
+      (await _prefs).setBool(_keyDailyRefresh, on);
+
+  static Future<String?> getPaint() async =>
+      (await _prefs).getString(_keyPaint);
+
+  static Future<void> savePaint(String name) async =>
+      (await _prefs).setString(_keyPaint, name);
+
+  static Future<String?> getAppearance() async =>
+      (await _prefs).getString(_keyAppearance);
+
+  static Future<void> saveAppearance(String mode) async =>
+      (await _prefs).setString(_keyAppearance, mode);
+
+  /// The day the app was last open, so the front page knows which sheets to
+  /// tear off.
+  static Future<DateTime?> getLastOpened() async {
+    final raw = (await _prefs).getString(_keyLastOpened);
+    return raw == null ? null : DateTime.tryParse(raw);
   }
 
-  /// Returns the saved user name, or `null` if none is saved.
-  static Future<String?> getUserName() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyUserName);
-  }
-
-  /// Saves the user's display name.
-  static Future<void> saveUserName(String name) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyUserName, name);
-  }
-
-  /// Returns the auto-set wallpaper preference (defaults to true).
-  static Future<bool> getAutoSetWallpaper() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_keyAutoSetWallpaper) ?? true;
-  }
-
-  /// Saves the auto-set wallpaper preference.
-  static Future<void> saveAutoSetWallpaper(bool enabled) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyAutoSetWallpaper, enabled);
-  }
-
-  /// Returns the saved theme palette name, or `null` if none is saved.
-  static Future<String?> getThemeName() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyThemeName);
-  }
-
-  /// Saves the selected theme palette name.
-  static Future<void> saveThemeName(String name) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyThemeName, name);
-  }
-
-  /// Wallpaper customization toggles (default true), shared by the preview
-  /// screen and the daily background refresh so both render identically.
-  static Future<bool> getShowCaption() async =>
-      (await SharedPreferences.getInstance()).getBool(_keyShowCaption) ?? true;
-
-  static Future<bool> getShowTodayGlow() async =>
-      (await SharedPreferences.getInstance()).getBool(_keyShowTodayGlow) ??
-          true;
-
-  static Future<bool> getShowPercent() async =>
-      (await SharedPreferences.getInstance()).getBool(_keyShowPercent) ?? true;
-
-  static Future<void> saveShowCaption(bool value) async =>
-      (await SharedPreferences.getInstance()).setBool(_keyShowCaption, value);
-
-  static Future<void> saveShowTodayGlow(bool value) async =>
-      (await SharedPreferences.getInstance())
-          .setBool(_keyShowTodayGlow, value);
-
-  static Future<void> saveShowPercent(bool value) async =>
-      (await SharedPreferences.getInstance()).setBool(_keyShowPercent, value);
-
-  /// Wallpaper color overrides (ARGB ints). `null` = derive from the app
-  /// theme. Used by the preview screen; the chosen values are baked into the
-  /// saved wallpaper config so the daily refresh renders identically.
-  static Future<int?> getWallpaperTodayColor() async =>
-      (await SharedPreferences.getInstance()).getInt(_keyWallpaperTodayColor);
-
-  static Future<int?> getWallpaperLabelColor() async =>
-      (await SharedPreferences.getInstance()).getInt(_keyWallpaperLabelColor);
-
-  static Future<int?> getWallpaperMonthLabelColor() async =>
-      (await SharedPreferences.getInstance())
-          .getInt(_keyWallpaperMonthLabelColor);
-
-  static Future<void> saveWallpaperTodayColor(int argb) async =>
-      (await SharedPreferences.getInstance())
-          .setInt(_keyWallpaperTodayColor, argb);
-
-  static Future<void> saveWallpaperLabelColor(int argb) async =>
-      (await SharedPreferences.getInstance())
-          .setInt(_keyWallpaperLabelColor, argb);
-
-  static Future<void> saveWallpaperMonthLabelColor(int argb) async =>
-      (await SharedPreferences.getInstance())
-          .setInt(_keyWallpaperMonthLabelColor, argb);
-
-  static Future<void> clearWallpaperColors() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_keyWallpaperTodayColor);
-    await prefs.remove(_keyWallpaperLabelColor);
-    await prefs.remove(_keyWallpaperMonthLabelColor);
-  }
+  static Future<void> saveLastOpened(DateTime day) async =>
+      (await _prefs).setString(_keyLastOpened, dateOnly(day).toIso8601String());
 }

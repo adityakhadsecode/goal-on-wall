@@ -1,1147 +1,394 @@
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:workmanager/workmanager.dart';
-import '../theme/app_theme.dart';
-import '../theme/theme_provider.dart';
-import '../widgets/organic_background.dart';
-import '../widgets/glass_card.dart';
-import '../services/user_prefs.dart';
-import 'dart:io' show Platform;
-import '../services/background_task.dart';
-import '../services/battery_service.dart';
 
-class SettingsScreen extends StatefulWidget {
+import '../models/progress.dart';
+import '../providers/calendars_model.dart';
+import '../providers/settings_model.dart';
+import '../services/battery_service.dart';
+import '../services/wallpaper_service.dart';
+import '../theme/app_theme.dart';
+import '../theme/wall_paint.dart';
+import '../widgets/actions.dart';
+import '../widgets/paper.dart';
+
+const _repo = 'https://github.com/adityakhadsecode/goal-on-wall';
+
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  Widget build(BuildContext context) => WallPage(
+    children: [
+      const PageTitle('Settings'),
+      const _You(),
+      const WallHeading('Wall colour'),
+      const _Paint(),
+      if (WallpaperService.canSetWallpaper) ...[
+        const WallHeading('Wallpaper'),
+        const _Refresh(),
+      ],
+      const WallHeading('About'),
+      const _About(),
+    ],
+  );
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
-  DateTime? _savedBirthDate;
-  String _userName = '';
-  String _appVersion = '...';
-  bool _autoSetWallpaper = true;
-  bool? _batteryOptimized;
+class _You extends StatefulWidget {
+  const _You();
+
+  @override
+  State<_You> createState() => _YouState();
+}
+
+class _YouState extends State<_You> {
+  late final _name = TextEditingController(
+    text: context.read<SettingsModel>().name,
+  );
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _setBirthday(DateTime? next) async {
+    final settings = context.read<SettingsModel>();
+    final calendars = context.read<CalendarsModel>();
+    final old = settings.birthDate;
+    await settings.setBirthDate(next);
+    // Life calendars made from the old date follow a correction.
+    if (old == null || next == null) return;
+    try {
+      await calendars.moveBirthday(old, next);
+    } catch (_) {
+      if (mounted) showNote(context, 'The wallpaper could not be redrawn.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsModel>();
+    final birth = settings.birthDate;
+    final s = context.shades;
+    return PaperSheet(
+      child: Column(
+        children: [
+          TextField(
+            controller: _name,
+            onChanged: settings.setName,
+            maxLength: 30,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            style: context.text.bodyLarge,
+            decoration: const InputDecoration(
+              labelText: 'Your name',
+              counterText: '',
+            ),
+          ),
+          const SizedBox(height: 14),
+          MergeSemantics(
+            child: Semantics(
+              button: true,
+              child: InkWell(
+                borderRadius: sheetRadius,
+                onTap: () async {
+                  final d = await pickBirthday(context, initial: birth);
+                  if (d != null) await _setBirthday(d);
+                },
+                child: InputDecorator(
+                  isEmpty: birth == null,
+                  decoration: InputDecoration(
+                    labelText: 'Your birthday',
+                    suffixIcon: birth == null
+                        ? Icon(Icons.calendar_today_outlined, color: s.inkSoft)
+                        : IconButton(
+                            tooltip: 'Remove birthday',
+                            icon: Icon(Icons.close, color: s.inkSoft),
+                            onPressed: () => _setBirthday(null),
+                          ),
+                  ),
+                  child: birth == null
+                      ? null
+                      : Text(
+                          DateFormat('d MMMM yyyy').format(birth),
+                          style: context.text.bodyLarge,
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Paint extends StatelessWidget {
+  const _Paint();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsModel>();
+    final s = context.shades;
+    final t = context.text;
+    return PaperSheet(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final paint in WallPaint.values)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: settings.paint == paint,
+                    label: paint.label,
+                    excludeSemantics: true,
+                    onTap: () => settings.setPaint(paint),
+                    child: InkWell(
+                      borderRadius: sheetRadius,
+                      onTap: () => settings.setPaint(paint),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: paint.light.wall,
+                                borderRadius: sheetRadius,
+                              ),
+                              child: settings.paint == paint
+                                  ? Icon(Icons.check, color: paint.light.onWall)
+                                  : null,
+                            ),
+                            const SizedBox(height: 8),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                paint.label,
+                                textScaler: MediaQuery.textScalerOf(context)
+                                    .clamp(maxScaleFactor: 1.15),
+                                style: t.labelMedium!.copyWith(
+                                  color: settings.paint == paint
+                                      ? s.ink
+                                      : s.inkSoft,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SegmentedButton<ThemeMode>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(
+                value: ThemeMode.system,
+                label: SegmentLabel('System'),
+              ),
+              ButtonSegment(
+                value: ThemeMode.light,
+                label: SegmentLabel('Light'),
+              ),
+              ButtonSegment(value: ThemeMode.dark, label: SegmentLabel('Dark')),
+            ],
+            selected: {settings.appearance},
+            onSelectionChanged: (v) => settings.setAppearance(v.first),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Refresh extends StatefulWidget {
+  const _Refresh();
+
+  @override
+  State<_Refresh> createState() => _RefreshState();
+}
+
+class _RefreshState extends State<_Refresh> with WidgetsBindingObserver {
+  bool? _unrestricted;
 
   @override
   void initState() {
     super.initState();
-    _loadBirthDate();
-    _loadUserName();
-    _loadVersion();
-    _loadAutoSetWallpaper();
-    _loadBatteryOptimized();
+    WidgetsBinding.instance.addObserver(this);
+    _check();
   }
 
-  Future<void> _loadBatteryOptimized() async {
-    if (!Platform.isAndroid) return;
-    final ok = await BatteryService.isIgnoringOptimizations();
-    if (mounted) setState(() => _batteryOptimized = ok);
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
-  Future<void> _loadBirthDate() async {
-    final date = await UserPrefs.getBirthDate();
-    if (mounted) setState(() => _savedBirthDate = date);
+  // Coming back from the battery settings is a resume.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _check();
   }
 
-  Future<void> _loadUserName() async {
-    final name = await UserPrefs.getUserName();
-    if (mounted) setState(() => _userName = name ?? '');
+  Future<void> _check() async {
+    final value = await BatteryService.isUnrestricted();
+    if (mounted) setState(() => _unrestricted = value);
   }
 
-  Future<void> _loadVersion() async {
-    final info = await PackageInfo.fromPlatform();
-    if (mounted) setState(() => _appVersion = info.version);
-  }
-
-  Future<void> _loadAutoSetWallpaper() async {
-    final enabled = await UserPrefs.getAutoSetWallpaper();
-    if (mounted) setState(() => _autoSetWallpaper = enabled);
-  }
-
-  Future<void> _toggleAutoSetWallpaper(bool enabled) async {
-    setState(() => _autoSetWallpaper = enabled);
-    await UserPrefs.saveAutoSetWallpaper(enabled);
-    if (enabled) {
-      await Workmanager().registerPeriodicTask(
-        'daily-wallpaper-refresh',
-        refreshWallpaperTask,
-        frequency: const Duration(hours: 24),
-        initialDelay: untilNextMidnight(),
-        constraints: Constraints(networkType: NetworkType.notRequired),
-        existingWorkPolicy: ExistingPeriodicWorkPolicy.replace,
-      );
-    } else {
-      await Workmanager().cancelByUniqueName('daily-wallpaper-refresh');
-    }
-  }
-
-  Future<void> _openGitHub() async {
-    final uri = Uri.parse('https://github.com/adityakhadsecode/goal-on-wall');
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-
-  String get _birthDateLabel {
-    if (_savedBirthDate == null) return 'Not set';
-    final months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
-    ];
-    return '${months[_savedBirthDate!.month - 1]} ${_savedBirthDate!.day}, ${_savedBirthDate!.year}';
-  }
-
-  void _showBirthDateSheet(AppColorPalette palette) {
-    final initial = _savedBirthDate;
-    final dayCtrl = TextEditingController(
-      text: initial != null ? initial.day.toString().padLeft(2, '0') : '',
-    );
-    final monthCtrl = TextEditingController(
-      text: initial != null ? initial.month.toString().padLeft(2, '0') : '',
-    );
-    final yearCtrl = TextEditingController(
-      text: initial != null ? initial.year.toString() : '',
-    );
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: _BirthDateSheet(
-            palette: palette,
-            dayCtrl: dayCtrl,
-            monthCtrl: monthCtrl,
-            yearCtrl: yearCtrl,
-            onSave: (date) async {
-              await UserPrefs.saveBirthDate(date);
-              if (mounted) setState(() => _savedBirthDate = date);
-            },
-          ),
-        );
-      },
-    );
-  }
-
-
-
-  void _showNameSheet(AppColorPalette palette) {
-    final ctrl = TextEditingController(text: _userName);
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: _NameSheet(
-            palette: palette,
-            controller: ctrl,
-            onSave: (name) async {
-              await UserPrefs.saveUserName(name);
-              if (mounted) setState(() => _userName = name);
-            },
-          ),
-        );
-      },
-    );
+  String _status(CalendarsModel model) {
+    final at = model.appliedAt;
+    if (model.active == null) return 'No wallpaper set yet';
+    if (at == null) return 'Not drawn yet';
+    final day = daysBetween(at, model.today) == 0
+        ? 'today'
+        : DateFormat('d MMMM').format(at);
+    return 'Last drawn $day at ${TimeOfDay.fromDateTime(at).format(context)}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = context.watch<ThemeProvider>();
-    final palette = themeProvider.palette;
+    final settings = context.watch<SettingsModel>();
+    final model = context.watch<CalendarsModel>();
+    final s = context.shades;
+    final t = context.text;
+    final soft = t.bodyMedium!.copyWith(color: s.inkSoft);
 
-    return OrganicBackground(
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            // Header
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Settings',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          color: palette.textPrimary,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'CUSTOMIZE YOUR EXPERIENCE',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w300,
-                          color: palette.textMuted,
-                          letterSpacing: 3,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                children: [
-                  // Profile section
-                  Text(
-                    'PROFILE',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2,
-                      color: palette.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  GlassCard(
-                    borderRadius: AppRadius.lg,
-                    padding: const EdgeInsets.all(4),
-                    child: Column(
-                      children: [
-                        _buildTappableSettingsItem(
-                          'Name',
-                          _userName.isEmpty ? 'Not set' : _userName,
-                          Icons.person_rounded,
-                          palette,
-                          onTap: () => _showNameSheet(palette),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Theme section
-                  Text(
-                    'THEME',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2,
-                      color: palette.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  GlassCard(
-                    borderRadius: AppRadius.lg,
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: AppThemes.allThemes.map((theme) {
-                        final isSelected = palette.name == theme.name;
-                        return _buildThemeOption(
-                          context,
-                          theme: theme,
-                          isSelected: isSelected,
-                          onTap: () => themeProvider.setPalette(theme),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Wallpaper section
-                  Text(
-                    'WALLPAPER',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2,
-                      color: palette.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  GlassCard(
-                    borderRadius: AppRadius.lg,
-                    padding: const EdgeInsets.all(4),
-                    child: Column(
-                      children: [
-                        _buildSettingsToggle(
-                          'Auto-set Wallpaper',
-                          'Automatically update wallpaper daily',
-                          Icons.wallpaper_rounded,
-                          _autoSetWallpaper,
-                          palette,
-                          _toggleAutoSetWallpaper,
-                        ),
-                        if (Platform.isAndroid) ...[
-                          Divider(
-                            color: Colors.white.withValues(alpha: 0.05),
-                            height: 1,
-                          ),
-                          _buildTappableSettingsItem(
-                            'Battery Optimization',
-                            _batteryOptimized == null
-                                ? 'Checking…'
-                                : (_batteryOptimized!
-                                    ? 'Allowed'
-                                    : 'Restricted — tap to allow'),
-                            Icons.battery_saver_rounded,
-                            palette,
-                            onTap: () async {
-                              await BatteryService.openOptimizationSettings();
-                              final ok =
-                                  await BatteryService.isIgnoringOptimizations();
-                              if (mounted) setState(() => _batteryOptimized = ok);
-                            },
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Life calendar section
-                  Text(
-                    'LIFE CALENDAR',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2,
-                      color: palette.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  GlassCard(
-                    borderRadius: AppRadius.lg,
-                    padding: const EdgeInsets.all(4),
-                    child: Column(
-                      children: [
-                        _buildTappableSettingsItem(
-                          'Birth Date',
-                          _birthDateLabel,
-                          Icons.cake_rounded,
-                          palette,
-                          onTap: () => _showBirthDateSheet(palette),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // About section
-                  Text(
-                    'ABOUT',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2,
-                      color: palette.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  GlassCard(
-                    borderRadius: AppRadius.lg,
-                    padding: const EdgeInsets.all(4),
-                    child: Column(
-                      children: [
-                        _buildSettingsItem(
-                          'Version',
-                          _appVersion,
-                          Icons.info_outline_rounded,
-                          palette,
-                        ),
-                        Divider(
-                          color: Colors.white.withValues(alpha: 0.05),
-                          height: 1,
-                        ),
-                        _buildGitHubSettingsItem(
-                          'Support on GitHub',
-                          'Star the project & report issues',
-                          Icons.code_rounded,
-                          palette,
-                          onTap: _openGitHub,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 120),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildThemeOption(
-    BuildContext context, {
-    required AppColorPalette theme,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    final palette = context.read<ThemeProvider>().palette;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  gradient: LinearGradient(
-                    colors: [theme.primary, theme.primaryLight],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  border: isSelected
-                      ? Border.all(color: theme.primaryLight, width: 2)
-                      : null,
-                ),
-                child: isSelected
-                    ? Icon(Icons.check_rounded, color: Colors.white, size: 18)
-                    : null,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      theme.name,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color:
-                            isSelected ? theme.primaryLight : palette.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        _colorDot(theme.primary),
-                        _colorDot(theme.primaryLight),
-                        _colorDot(theme.accent),
-                        _colorDot(theme.deepBackground),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (isSelected)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    color: theme.primaryLight.withValues(alpha: 0.15),
-                  ),
-                  child: Text(
-                    'ACTIVE',
-                    style: TextStyle(
-                      fontSize: 8,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2,
-                      color: theme.primaryLight,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _colorDot(Color color) {
-    return Container(
-      width: 10,
-      height: 10,
-      margin: const EdgeInsets.only(right: 4),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color,
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.1),
-          width: 0.5,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSettingsToggle(
-    String title,
-    String subtitle,
-    IconData icon,
-    bool value,
-    dynamic palette,
-    ValueChanged<bool> onChanged,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: palette.primary.withValues(alpha: 0.2),
-            ),
-            child: Icon(icon, color: palette.primaryLight, size: 20),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: palette.textPrimary,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: palette.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            thumbColor: WidgetStateProperty.all(palette.primaryLight),
-            trackColor: WidgetStateProperty.resolveWith((states) =>
-                states.contains(WidgetState.selected)
-                    ? palette.primary
-                    : Colors.white.withValues(alpha: 0.1)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSettingsItem(
-    String title,
-    String subtitle,
-    IconData icon,
-    dynamic palette,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: palette.primary.withValues(alpha: 0.2),
-            ),
-            child: Icon(icon, color: palette.primaryLight, size: 20),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: palette.textPrimary,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: palette.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Icon(
-            Icons.chevron_right_rounded,
-            color: palette.textMuted,
-            size: 20,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTappableSettingsItem(
-    String title,
-    String subtitle,
-    IconData icon,
-    dynamic palette, {
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: palette.primary.withValues(alpha: 0.2),
-                ),
-                child: Icon(icon, color: palette.primaryLight, size: 20),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: palette.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: subtitle == 'Not set'
-                            ? palette.primaryLight
-                            : palette.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.edit_rounded,
-                color: palette.primaryLight,
-                size: 18,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGitHubSettingsItem(
-    String title,
-    String subtitle,
-    IconData icon,
-    dynamic palette, {
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: palette.primary.withValues(alpha: 0.2),
-                ),
-                child: Icon(icon, color: palette.primaryLight, size: 20),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: palette.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: palette.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.open_in_new_rounded,
-                color: palette.primaryLight,
-                size: 18,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Birth Date Bottom Sheet
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _BirthDateSheet extends StatefulWidget {
-  const _BirthDateSheet({
-    required this.palette,
-    required this.dayCtrl,
-    required this.monthCtrl,
-    required this.yearCtrl,
-    required this.onSave,
-  });
-
-  final AppColorPalette palette;
-  final TextEditingController dayCtrl;
-  final TextEditingController monthCtrl;
-  final TextEditingController yearCtrl;
-  final Future<void> Function(DateTime) onSave;
-
-  @override
-  State<_BirthDateSheet> createState() => _BirthDateSheetState();
-}
-
-class _BirthDateSheetState extends State<_BirthDateSheet> {
-  bool _saving = false;
-
-  bool get _isComplete {
-    if (widget.dayCtrl.text.length != 2 ||
-        widget.monthCtrl.text.length != 2 ||
-        widget.yearCtrl.text.length != 4) {
-      return false;
-    }
-    // Reject future dates
-    final date = DateTime(int.parse(widget.yearCtrl.text),
-        int.parse(widget.monthCtrl.text), int.parse(widget.dayCtrl.text));
-    final today = DateTime.now();
-    return !date.isAfter(DateTime(today.year, today.month, today.day));
-  }
-
-  int get _maxDay {
-    final y = int.tryParse(widget.yearCtrl.text) ?? DateTime.now().year;
-    final m = (int.tryParse(widget.monthCtrl.text) ?? 1).clamp(1, 12);
-    return DateTime(y, m + 1, 0).day;
-  }
-
-  Future<void> _save() async {
-    if (!_isComplete) return;
-    setState(() => _saving = true);
-    final date = DateTime(
-      int.parse(widget.yearCtrl.text),
-      int.parse(widget.monthCtrl.text),
-      int.parse(widget.dayCtrl.text),
-    );
-    await widget.onSave(date);
-    if (mounted) Navigator.pop(context);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = widget.palette;
-    return Container(
-      decoration: BoxDecoration(
-        color: p.cardBackground,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+    return PaperSheet(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          // Drag handle
-          Container(
-            width: 36,
-            height: 4,
-            margin: const EdgeInsets.only(bottom: 20),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(999),
+          SwitchListTile(
+            title: Text('Daily refresh', style: t.titleMedium),
+            subtitle: Text(
+              'Redraws the wallpaper shortly after midnight',
+              style: soft,
             ),
+            value: settings.dailyRefresh,
+            onChanged: settings.setDailyRefresh,
           ),
-
-          Row(
-            children: [
-              Icon(Icons.cake_rounded, color: p.primaryLight, size: 22),
-              const SizedBox(width: 10),
-              Text(
-                'Your Birthdate',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: p.textPrimary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Saved and used automatically in Life Calendar',
-            style: TextStyle(fontSize: 12, color: p.textMuted),
-          ),
-          const SizedBox(height: 24),
-
-          Row(
-            children: [
-              Expanded(
-                child: _SheetDateField(
-                  controller: widget.dayCtrl,
-                  hint: 'DD',
-                  label: 'Day',
-                  maxLength: 2,
-                  maxValue: _maxDay,
-                  palette: p,
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _SheetDateField(
-                  controller: widget.monthCtrl,
-                  hint: 'MM',
-                  label: 'Month',
-                  maxLength: 2,
-                  maxValue: 12,
-                  palette: p,
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 2,
-                child: _SheetDateField(
-                  controller: widget.yearCtrl,
-                  hint: 'YYYY',
-                  label: 'Year',
-                  maxLength: 4,
-                  maxValue: DateTime.now().year,
-                  minValue: 1900,
-                  palette: p,
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _isComplete && !_saving ? _save : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: p.primaryLight,
-                disabledBackgroundColor: p.primaryLight.withValues(alpha: 0.3),
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
-              ),
-              child: _saving
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
-                    )
-                  : Text(
-                      'Save Birthdate',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        color: Colors.white,
-                      ),
-                    ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// Simple themed text field for the bottom sheet
-class _SheetDateField extends StatelessWidget {
-  const _SheetDateField({
-    required this.controller,
-    required this.hint,
-    required this.label,
-    required this.maxLength,
-    required this.maxValue,
-    required this.palette,
-    required this.onChanged,
-    this.minValue,
-  });
-
-  final TextEditingController controller;
-  final String hint;
-  final String label;
-  final int maxLength;
-  final int maxValue;
-  final int? minValue;
-  final AppColorPalette palette;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: TextStyle(
-                fontSize: 10,
-                color: palette.textMuted,
-                letterSpacing: 1,
-                fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        TextFormField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          maxLength: maxLength,
-          onChanged: (val) {
-            final n = int.tryParse(val);
-            if (n != null) {
-              final isComplete = val.length == maxLength;
-              final isTooHigh = n > maxValue;
-
-              if (isTooHigh || isComplete) {
-                final clamped = n.clamp(minValue ?? 1, maxValue);
-                final s = maxLength == 4
-                    ? clamped.toString()
-                    : clamped.toString().padLeft(2, '0');
-
-                if (s != val) {
-                  controller.value = TextEditingValue(
-                    text: s,
-                    selection: TextSelection.collapsed(offset: s.length),
-                  );
-                }
+          ListTile(
+            title: Text('Redraw now', style: t.titleMedium),
+            subtitle: Text(_status(model), style: soft),
+            trailing: Icon(Icons.refresh, color: s.ink),
+            enabled: model.active != null,
+            onTap: () async {
+              var ok = false;
+              try {
+                ok = await model.redraw();
+              } catch (_) {}
+              if (context.mounted) {
+                showNote(
+                  context,
+                  ok
+                      ? 'Your wallpaper shows today.'
+                      : 'The wallpaper could not be redrawn.',
+                );
               }
-            }
-            onChanged(controller.text);
-          },
-          style: TextStyle(
-            color: palette.textPrimary,
-            fontWeight: FontWeight.w600,
-            fontSize: 16,
+            },
           ),
-          textAlign: TextAlign.center,
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(color: palette.textMuted, fontSize: 14),
-            counterText: '',
-            filled: true,
-            fillColor: Colors.white.withValues(alpha: 0.05),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.1), width: 1),
+          ListTile(
+            title: Text('Battery use', style: t.titleMedium),
+            subtitle: Text(switch (_unrestricted) {
+              true => 'Unrestricted, so the refresh runs on time',
+              false =>
+                'Restricted. Allow background use or the refresh may be late.',
+              null => 'Check that background use is allowed',
+            }, style: soft),
+            trailing: Icon(
+              _unrestricted == true ? Icons.check : Icons.chevron_right,
+              color: s.ink,
             ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.1), width: 1),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: palette.primaryLight, width: 1.5),
-            ),
-            contentPadding:
-                const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            onTap: () async {
+              if (!await BatteryService.openSettings() && context.mounted) {
+                showNote(
+                  context,
+                  'Open your phone’s settings and look for Battery under this app.',
+                );
+              }
+            },
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Name Edit Bottom Sheet
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _NameSheet extends StatefulWidget {
-  const _NameSheet({
-    required this.palette,
-    required this.controller,
-    required this.onSave,
-  });
-
-  final AppColorPalette palette;
-  final TextEditingController controller;
-  final Future<void> Function(String) onSave;
+class _About extends StatefulWidget {
+  const _About();
 
   @override
-  State<_NameSheet> createState() => _NameSheetState();
+  State<_About> createState() => _AboutState();
 }
 
-class _NameSheetState extends State<_NameSheet> {
-  bool _saving = false;
+class _AboutState extends State<_About> {
+  String _version = '';
 
-  bool get _isValid => widget.controller.text.trim().isNotEmpty;
-
-  Future<void> _save() async {
-    if (!_isValid) return;
-    setState(() => _saving = true);
-    await widget.onSave(widget.controller.text.trim());
-    if (mounted) Navigator.pop(context);
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform()
+        .then((info) {
+          if (mounted) setState(() => _version = info.version);
+        })
+        .catchError((_) {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.palette;
-    return Container(
-      decoration: BoxDecoration(
-        color: p.cardBackground,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+    final t = context.text;
+    final s = context.shades;
+    return PaperSheet(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          // Drag handle
-          Container(
-            width: 36,
-            height: 4,
-            margin: const EdgeInsets.only(bottom: 20),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(999),
+          ListTile(
+            title: Text('Source code', style: t.titleMedium),
+            subtitle: Text(
+              'github.com/adityakhadsecode/goal-on-wall',
+              style: t.bodyMedium!.copyWith(color: s.inkSoft),
+            ),
+            trailing: Icon(Icons.open_in_new, color: s.ink),
+            onTap: () async {
+              var ok = false;
+              try {
+                ok = await launchUrl(
+                  Uri.parse(_repo),
+                  mode: LaunchMode.externalApplication,
+                );
+              } catch (_) {}
+              if (!ok && context.mounted) {
+                showNote(context, 'No browser could open the page.');
+              }
+            },
+          ),
+          ListTile(
+            title: Text('Licences', style: t.titleMedium),
+            trailing: Icon(Icons.chevron_right, color: s.ink),
+            onTap: () => showLicensePage(
+              context: context,
+              applicationName: 'Goal on Wall',
+              applicationVersion: _version,
             ),
           ),
-
-          Row(
-            children: [
-              Icon(Icons.person_rounded, color: p.primaryLight, size: 22),
-              const SizedBox(width: 10),
-              Text(
-                'Your Name',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: p.textPrimary,
-                ),
+          if (_version.isNotEmpty)
+            ListTile(
+              title: Text('Version', style: t.titleMedium),
+              trailing: Text(
+                _version,
+                style: t.bodyLarge!.copyWith(color: s.inkSoft),
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Shown on the home screen greeting',
-            style: TextStyle(fontSize: 12, color: p.textMuted),
-          ),
-          const SizedBox(height: 24),
-
-          TextFormField(
-            controller: widget.controller,
-            textCapitalization: TextCapitalization.words,
-            maxLength: 30,
-            onChanged: (_) => setState(() {}),
-            style: TextStyle(
-              color: p.textPrimary,
-              fontWeight: FontWeight.w600,
-              fontSize: 18,
             ),
-            decoration: InputDecoration(
-              hintText: 'Enter your name',
-              hintStyle: TextStyle(color: p.textMuted, fontSize: 18),
-              counterText: '',
-              filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.05),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                borderSide: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.1), width: 1),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                borderSide: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.1), width: 1),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                borderSide: BorderSide(color: p.primaryLight, width: 1.5),
-              ),
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _isValid && !_saving ? _save : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: p.primaryLight,
-                disabledBackgroundColor: p.primaryLight.withValues(alpha: 0.3),
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
-              ),
-              child: _saving
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
-                    )
-                  : Text(
-                      'Save',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        color: Colors.white,
-                      ),
-                    ),
-            ),
-          ),
         ],
       ),
     );
