@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🌿 Goal on Wall
+# Goal on Wall
 
 **Turn your lock screen into a living reminder of what matters most.**
 
-Goal on Wall is a Flutter app that generates stunning, personalised wallpapers — visualising your life in weeks, your year in days, and your goals as countdowns — right on your lock screen.
+A Flutter app for Android that draws your goal, your year or your life as a wallpaper, and moves it on by one every day.
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?style=flat-square&logo=dart)](https://dart.dev)
@@ -17,119 +17,113 @@ Goal on Wall is a Flutter app that generates stunning, personalised wallpapers �
 
 ---
 
-## ✨ What Is It?
+![The Today page, the editor, the year map and three wallpapers](docs/screens.png)
 
-Every day you unlock your phone dozens of times. Goal on Wall turns that moment into a silent motivator — a beautiful, data-driven wallpaper showing exactly where you are in life, the year, or your journey toward a goal.
+## What it does
 
-Now featuring a **Dynamic Home Screen** that shows your active goal's progress at a glance, and a **Detailed Analytics Dashboard** to dive deep into your metrics.
+You unlock your phone dozens of times a day. Goal on Wall puts something worth seeing there: how many days are left, how much of the year has gone, or every week of your life so far. It redraws the wallpaper shortly after midnight, so it is always on today.
 
----
+### Things to count
 
-## 🎨 Wallpaper Types
+| Type         | What it shows                                              |
+| ------------ | ---------------------------------------------------------- |
+| **Goal**     | The days between any two dates                             |
+| **Launch**   | Days until you ship                                        |
+| **Training** | Days until race day, with an optional target               |
+| **Year**     | The current year. Starts over by itself every 1 January    |
+| **Life**     | Every week since your birthday, one row per year of age    |
 
-Choose from **5 powerful calendar types**, each rendered in your preferred visual style:
+### Ways to draw it
 
-| Type               | Icon | What it shows                                  |
-| ------------------ | ---- | ---------------------------------------------- |
-| **Life Calendar**  | 🟩   | Every week of your life — filled vs remaining  |
-| **Year Calendar**  | 📅   | Days / Months / Quarters of the current year   |
-| **Goal Calendar**  | 🎯   | Countdown from start to your personal deadline |
-| **Product Launch** | 🚀   | Days until your big launch day                 |
-| **Fitness Goal**   | 💪   | Training days until your event or race         |
+| Style      | Looks like                                                      |
+| ---------- | --------------------------------------------------------------- |
+| **Path**   | A winding road that fills in as you go                          |
+| **Dots**   | One dot per day or week; years can be grouped by month or quarter |
+| **Dial**   | A ring of time with the count in the middle                     |
+| **Number** | The count, as large as it fits                                  |
+| **Ruler**  | A tape measure down the edge of the screen                      |
 
----
+Every calendar has its own colours (ten ready-made sets, or colour each part yourself) and its own layout: keep the artwork clear of the lock-screen clock, and show or hide the name, the days left, the percentage and the ring around today.
 
-## 🚀 Key Features
+### The app
 
-- **Native Resolution Rendering** — Wallpapers are rendered at your device's exact physical pixel dimensions for maximum crispness.
-- **One-Tap Sharing** — Share your progress visually (PNG) and textually via WhatsApp, Instagram, or any other app.
-- **Customization Redirection** — Tweak your active wallpaper anytime; the app remembers your settings and pre-populates the editor.
-- **Edit Saved Calendars** — Tap any calendar in the Edit tab to open its customisation screen with pre-filled data.
-- **Goal Analytics** — A dedicated screen with progress charts, total/passed/remaining days, and a visual timeline.
-- **History & Memory** — Keeps track of your recently generated wallpapers.
-- **Life Calendar** — Visualise your entire life in weeks with an interactive dot grid and days-lived stats.
-- **Searchable Edit Screen** — Filter your saved calendars by name, caption, or type with the built-in search.
-- **Auto-Set Wallpaper Toggle** — Enable or disable the daily automatic wallpaper refresh from Settings.
-- **Editable User Name** — Set your name in Settings — the home screen greeting updates to say "Hii {name}".
-- **Persistent User Preferences** — Birth date, name, and wallpaper preferences are saved and reused automatically across screens.
-- **120Hz / 90Hz Optimised** — Gesture resampling and high-refresh-rate rendering for buttery-smooth scrolling.
+- **Today** is a tear-off calendar for the wallpaper on your phone. Yesterday's page falls away the first time you open it each day.
+- **Calendars** shows everything you have made as the wallpaper it is. Search, long-press to select, delete with undo.
+- **Year & life** maps the year by day, with your deadlines marked, and your life by week.
+- **Editor**: details, style, colour and layout on one screen, with the wallpaper always in view.
+- **Details** has milestones with their dates, and duplicate, share and delete.
+- **Settings**: five wall colours, light and dark, the daily refresh, and a shortcut to the battery setting that some phones need for it.
 
----
-
-## 🖼️ Visual Styles
-
-Each wallpaper type ships with two distinct looks:
-
-| Style        | Description                                                           |
-| ------------ | --------------------------------------------------------------------- |
-| **The Flow** | An organic river path that grows as you progress — inspired by nature |
-| **Dots**     | A crisp grid of dots where filled circles mark time already lived     |
+Your name, birthday and calendars stay on the phone. The app asks for no network access.
 
 ---
 
-## 🌈 Themes
+## Building it
 
-The entire app is theme-aware with multiple handcrafted palettes:
+Needs Flutter 3.47 or newer.
 
-- 🌲 **Forest** — Deep greens, moss, and amber (default)
-- 🌊 **Ocean** — Deep navy with cyan accents
+```bash
+flutter pub get
+flutter run
+```
 
-All colours, gradients, and glass surfaces adapt instantly.
+`flutter build apk --release` signs with your local debug key. Android only installs an update signed with the same key as the version already on the phone.
 
----
+There is also a web build for trying the app out. Browsers cannot set a wallpaper, so there it saves the image instead.
 
-## 🏗️ Tech Stack
-
-- **Flutter 3** — cross-platform UI
-- **Dart 3** — null-safe logic
-- **Provider** — state management for theming and saved wallpapers
-- **Custom Painters** — hand-drawn wallpaper previews (Flow path, Dot grid)
-- **Glassmorphism UI** — organic dark design language with `OrganicBackground`, `GlassCard`
-- **WorkManager** — daily periodic background refresh of lock screen
-- **Wallpaper Manager** — native platform integration for setting Android wallpaper
-- **Share Plus** — for sharing goal progress
-- **Intl** — date formatting and localization logic
-- **Shared Preferences** — persistent storage for wallpaper configurations
-
----
-
-## 🗂️ Project Structure
+### Where things are
 
 ```
 lib/
 ├── main.dart
-├── models/
-│   └── wallpaper_config.dart       # Core data models & enums
-├── providers/
-│   └── wallpaper_provider.dart     # State management for saved wallpapers
+├── models/       # Date arithmetic, and what a calendar is
+├── services/     # Storage and migration, rendering to PNG, daily refresh, battery
+├── painters/     # The wallpapers. One painter draws thumbnails, preview and image
+├── providers/    # Settings; calendars and today's date
+├── theme/        # Wall paints, type, wallpaper colours
 ├── screens/
-│   ├── home_screen.dart            # Dynamic home with "My Goal Progress"
-│   ├── analytics_screen.dart       # Detailed goal metrics & timeline
-│   ├── wallpaper_preview_screen.dart # Final preview & setting logic
-│   ├── wallpaper_type_screen.dart  # Step 1 — Choose Type
-│   ├── theme_selection_screen.dart # Step 2 — Pick a Style
-│   ├── life_customize_screen.dart  # Step 3+ — Configuration editors
-│   ├── year_customize_screen.dart
-│   ├── goal_customize_screen.dart
-│   ├── product_launch_customize_screen.dart
-│   └── fitness_goal_customize_screen.dart
-├── theme/
-│   ├── app_theme.dart              # Palette definitions
-│   └── theme_provider.dart
-├── services/
-│   ├── background_task.dart        # Daily refresh dispatcher
-│   ├── user_prefs.dart            # User preferences (birth date, auto-wallpaper)
-│   ├── wallpaper_service.dart     # PNG rendering (Native Resolution)
-│   └── wallpaper_storage.dart     # SharedPreferences persistence
 └── widgets/
-    ├── organic_background.dart     # Animated radial surfaces
-    ├── glass_card.dart             # Frosted glass containers
-    └── customize_shared_widgets.dart
 ```
+
+Built with [Provider](https://pub.dev/packages/provider), [WorkManager](https://pub.dev/packages/workmanager), [wallpaper_manager_flutter](https://pub.dev/packages/wallpaper_manager_flutter) and [share_plus](https://pub.dev/packages/share_plus). Set in [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License).
 
 ---
 
-## 📋 Changelog
+## Changelog
+
+### v2.0.0-beta (2026-12-26)
+
+A new interface, and a rebuilt core underneath it. Saved calendars, settings and the active wallpaper carry over from 1.11.
+
+**New**
+
+- **New design** throughout: a painted wall with tear-off paper calendars, in five colours, light and dark.
+- **Three new styles**: Dial, Number and Ruler, next to Path and Dots.
+- **One editor** for every type, with a live preview, replacing seven screens.
+- Colours and layout belong to each calendar instead of applying to all of them.
+- Save a calendar without setting it as the wallpaper. Duplicate it. Undo a delete.
+- Set the home screen on its own, as well as the lock screen or both.
+- Wallpapers stay clear of the lock-screen clock.
+- Milestones with dates, deadlines on the year map, "Redraw now", and an app icon.
+
+**Fixed**
+
+- Life wallpapers in Dots drew about 1,460 rows of days, most of them off the screen. They now show weeks.
+- Goals lasting years ran off the bottom of the wallpaper.
+- The daily refresh changed a year's Days or Quarters layout back to Months.
+- A year wallpaper stayed at 100% after New Year.
+- Counts were a day out across a daylight-saving change, and the home screen showed one day too few.
+- A failed refresh was never retried. Now it is, and opening the app catches up too.
+- Editing a saved calendar made a second copy of it.
+- A training target was lost on the next edit.
+- The life page showed a made-up age when no birthday was set. A name or birthday could not be removed.
+- Preview and Settings crashed on the web.
+- The app's font never loaded in release builds.
+
+**Changed**
+
+- The separate month-label colour is now part of the text colour.
+- Needs Flutter 3.47 or newer. Gradle 9.5, Android Gradle Plugin 9.3 and Kotlin 2.4.
 
 ### v1.11.0-beta (2026-11-07)
 
@@ -234,7 +228,8 @@ lib/
 - [x] Set wallpaper on both screens (with daily refresh)
 - [x] Wallpaper customization toggles
 - [ ] iOS Shortcuts integration
-- [ ] More visual styles (Heatmap, Arc, Timeline)
+- [x] More visual styles (Dial, Number, Ruler)
+- [x] Light and dark appearance
 - [ ] Cloud backup of configurations
 - [ ] Home screen widget support
 
