@@ -9,6 +9,7 @@ import 'providers/calendars_model.dart';
 import 'providers/settings_model.dart';
 import 'screens/shell.dart';
 import 'services/background_task.dart';
+import 'services/home_widget.dart';
 import 'services/wallpaper_service.dart';
 import 'theme/app_theme.dart';
 
@@ -36,6 +37,7 @@ Future<void> main() async {
     } catch (e) {
       debugPrint('Could not schedule the daily refresh: $e');
     }
+    HomeWidget(settings: settings, calendars: calendars).start();
   }
 
   runApp(GoalOnWallApp(settings: settings, calendars: calendars));

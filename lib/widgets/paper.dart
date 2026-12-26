@@ -2,15 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/type.dart';
-import '../theme/wall_paint.dart';
 
 /// Content never gets wider than a comfortable phone-sized column.
 const maxContentWidth = 560.0;
 const pagePadding = 20.0;
-
-/// The strip a pad of paper hangs from.
-Color bindingColor(Shades s) =>
-    s.sheet.computeLuminance() > 0.4 ? s.ink : s.rule;
 
 List<BoxShadow> get paperShadow => const [
   BoxShadow(color: Color(0x2E000000), blurRadius: 14, offset: Offset(0, 6)),

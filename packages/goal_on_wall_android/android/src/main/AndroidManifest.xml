@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
+    <application>
+        <receiver
+            android:name=".DayWidget"
+            android:exported="false"
+            android:label="@string/goal_on_wall_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <!-- "Today" also moves when the clock or the time zone is changed. -->
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/goal_on_wall_widget" />
+        </receiver>
+    </application>
+</manifest>

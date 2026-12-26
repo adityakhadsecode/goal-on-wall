@@ -19,25 +19,6 @@ import 'details_screen.dart';
 class TodayScreen extends StatelessWidget {
   const TodayScreen({super.key});
 
-  /// Soonest deadline first, then what is already over, then lives and years.
-  static List<WallCalendar> upNext(
-    List<WallCalendar> calendars,
-    DateTime today,
-  ) {
-    (int, int) rank(WallCalendar c) {
-      if (!c.type.isCountdown) return (2, 0);
-      final p = c.progressOn(today);
-      return p.phase == Phase.finished
-          ? (1, p.daysSinceEnd)
-          : (0, daysBetween(today, p.end));
-    }
-
-    return [...calendars]..sort((a, b) {
-      final x = rank(a), y = rank(b);
-      return x.$1 != y.$1 ? x.$1 - y.$1 : x.$2 - y.$2;
-    });
-  }
-
   String _greeting(String name) {
     final hour = DateTime.now().hour;
     final part = hour < 5
@@ -55,17 +36,10 @@ class TodayScreen extends StatelessWidget {
     final model = context.watch<CalendarsModel>();
     final settings = context.watch<SettingsModel>();
     final today = model.today;
-    final ordered = upNext(model.calendars, today);
-
-    // Nothing on the phone yet: show the nearest saved calendar, or the
-    // current year, so there is always a real sheet on the wall.
     final onPhone = model.activeCalendar;
-    final hero =
-        onPhone ??
-        ordered.firstOrNull ??
-        WallCalendar(id: '', type: CalendarType.year, start: today, end: today);
+    final hero = model.front;
     final others = [
-      for (final c in ordered)
+      for (final c in model.upNext)
         if (c.id != hero.id) c,
     ];
     final p = hero.progressOn(today);
@@ -126,7 +100,7 @@ class _DayPage extends StatelessWidget {
     final t = context.text;
     final p = calendar.progressOn(day);
     final h = calendar.headlineOn(day);
-    final onTheDay = h.figure == '0';
+    final onTheDay = p.phase == Phase.running && p.daysLeft == 0;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),

@@ -166,19 +166,12 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     final calls = <MethodCall>[];
     final messenger = tester.binding.defaultBinaryMessenger;
-    const wallpaper = MethodChannel('wallpaper_manager_flutter');
-    const paths = MethodChannel('plugins.flutter.io/path_provider');
-    messenger
-      ..setMockMethodCallHandler(wallpaper, (call) async {
-        calls.add(call);
-        return true;
-      })
-      ..setMockMethodCallHandler(paths, (_) async => '/tmp');
-    addTearDown(
-      () => messenger
-        ..setMockMethodCallHandler(wallpaper, null)
-        ..setMockMethodCallHandler(paths, null),
-    );
+    const android = MethodChannel('goal_on_wall/android');
+    messenger.setMockMethodCallHandler(android, (call) async {
+      if (call.method == 'setWallpaper') calls.add(call);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(android, null));
 
     try {
       final model = await pumpApp(tester, prefs: saved(calendars: [goal()]));
@@ -194,7 +187,8 @@ void main() {
       }
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(calls, hasLength(1));
+      expect(calls.single.arguments, containsPair('lock', true));
+      expect(calls.single.arguments, containsPair('home', false));
       expect(model.activeCalendar!.name, 'City marathon');
       expect(
         find.textContaining('It moves on by itself every day'),
@@ -207,6 +201,41 @@ void main() {
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
+  });
+
+  testWidgets('settings offers the widget where the phone allows it', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final calls = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const android = MethodChannel('goal_on_wall/android');
+    messenger.setMockMethodCallHandler(android, (call) async {
+      calls.add(call.method);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(android, null));
+    try {
+      await pumpApp(tester);
+      await _openTab(tester, 'Settings');
+      await _tap(tester, find.text('Add the widget'));
+      expect(calls, ['canPinWidget', 'pinWidget']);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('a baby’s first week is not a deadline', (tester) async {
+    await pumpApp(
+      tester,
+      prefs: saved(
+        calendars: [
+          goal(type: CalendarType.life, start: DateTime(2026, 8, 17)),
+        ],
+      ),
+    );
+    expect(find.text('weeks lived'), findsOneWidget);
+    expect(find.text('is the day'), findsNothing);
   });
 
   for (final (label, size, scale) in const [

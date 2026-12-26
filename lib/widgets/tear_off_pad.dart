@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
-import 'paper.dart';
 
 /// A tear-off calendar hanging on the wall. When a new day has begun since
 /// [previousDay], yesterday's page tears away and drops to show today's.
@@ -133,7 +132,7 @@ class _TearOffPadState extends State<TearOffPad>
           children: [
             CustomPaint(
               size: const Size.fromHeight(30),
-              painter: _BindingPainter(strip: bindingColor(s), wall: s.wall),
+              painter: _BindingPainter(strip: s.binding, wall: s.wall),
             ),
             // In an overlay, so the page falls in front of everything below.
             OverlayPortal.overlayChildLayoutBuilder(
