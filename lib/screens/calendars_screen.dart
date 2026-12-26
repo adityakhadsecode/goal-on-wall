@@ -242,7 +242,7 @@ class _Tile extends StatelessWidget {
                 if (onScreen != null)
                   Positioned(
                     left: 10,
-                    top: 10,
+                    bottom: 10,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
