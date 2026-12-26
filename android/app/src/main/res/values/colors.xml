@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wall">#1E5B41</color>
+    <color name="icon_wall">#1E5B41</color>
+    <color name="icon_sheet">#F4F6F0</color>
+    <color name="icon_sheet_edge">#A9BBB0</color>
+    <color name="icon_ink">#13211A</color>
+    <color name="icon_ahead">#C3CDC2</color>
+    <color name="icon_today">#CF3219</color>
+</resources>
