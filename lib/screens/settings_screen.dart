@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/progress.dart';
 import '../providers/calendars_model.dart';
 import '../providers/settings_model.dart';
+import '../services/backup.dart';
 import '../services/battery_service.dart';
 import '../services/home_widget.dart';
 import '../services/wallpaper_service.dart';
@@ -31,6 +32,8 @@ class SettingsScreen extends StatelessWidget {
         const WallHeading('Wallpaper'),
         const _Refresh(),
         const _AddWidget(),
+        const WallHeading('Backup'),
+        const _Backup(),
       ],
       const WallHeading('About'),
       const _About(),
@@ -50,8 +53,22 @@ class _YouState extends State<_You> {
     text: context.read<SettingsModel>().name,
   );
 
+  late final SettingsModel _settings = context.read<SettingsModel>();
+
+  @override
+  void initState() {
+    super.initState();
+    _settings.addListener(_showName);
+  }
+
+  // Restoring a backup can change the name from outside the field.
+  void _showName() {
+    if (_name.text.trim() != _settings.name) _name.text = _settings.name;
+  }
+
   @override
   void dispose() {
+    _settings.removeListener(_showName);
     _name.dispose();
     super.dispose();
   }
@@ -381,6 +398,187 @@ class _AddWidgetState extends State<_AddWidget> {
                     style: soft,
                   ),
                 ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Backup extends StatefulWidget {
+  const _Backup();
+
+  @override
+  State<_Backup> createState() => _BackupState();
+}
+
+class _BackupState extends State<_Backup> {
+  bool _busy = false;
+
+  /// One file screen at a time, and an answer whatever happens.
+  Future<void> _run(Future<String?> Function() action, String failed) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    String? note;
+    try {
+      note = await action();
+    } on BackupException catch (e) {
+      note = e.message;
+    } catch (_) {
+      note = failed;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (note != null) showNote(context, note);
+  }
+
+  Future<String?> _save() async {
+    final settings = context.read<SettingsModel>();
+    final calendars = context.read<CalendarsModel>().calendars;
+    final saved = await Backup(
+      savedAt: DateTime.now(),
+      calendars: calendars,
+      name: settings.name,
+      birthDate: settings.birthDate,
+      paint: settings.paint.label,
+      appearance: settings.appearance.name,
+      dailyRefresh: settings.dailyRefresh,
+    ).save();
+    if (!saved) return null;
+    return calendars.isEmpty
+        ? 'Your settings are backed up.'
+        : '${plural(calendars.length, 'calendar')} backed up.';
+  }
+
+  Future<String?> _restore() async {
+    final settings = context.read<SettingsModel>();
+    final model = context.read<CalendarsModel>();
+    final backup = await Backup.open(today: model.today);
+    if (backup == null || !mounted) return null;
+
+    final withSettings = await showDialog<bool>(
+      context: context,
+      builder: (_) => _RestoreDialog(
+        backup: backup,
+        // On a new phone there is nothing of your own to overwrite.
+        withSettings: model.calendars.isEmpty && settings.name.isEmpty,
+      ),
+    );
+    if (withSettings == null) return null;
+    final added = await model.restore(backup.calendars);
+    if (withSettings) await settings.restore(backup);
+    if (added > 0) return '${plural(added, 'calendar')} added.';
+    return withSettings
+        ? 'Your settings are restored.'
+        : 'Nothing to add. These calendars are already here.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.shades;
+    final t = context.text;
+    final soft = t.bodyMedium!.copyWith(color: s.inkSoft);
+    return PaperSheet(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        children: [
+          ListTile(
+            title: Text('Back up', style: t.titleMedium),
+            subtitle: Text(
+              'Saves your calendars and settings to a file you keep',
+              style: soft,
+            ),
+            trailing: Icon(Icons.file_download_outlined, color: s.ink),
+            onTap: () => _run(_save, 'The backup could not be saved.'),
+          ),
+          ListTile(
+            title: Text('Restore', style: t.titleMedium),
+            subtitle: Text(
+              'Adds the calendars from a backup to the ones here',
+              style: soft,
+            ),
+            trailing: Icon(Icons.restore, color: s.ink),
+            onTap: () => _run(_restore, 'The backup could not be restored.'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shows what is in a backup. Pops with whether to restore the settings too,
+/// or null to leave everything alone.
+class _RestoreDialog extends StatefulWidget {
+  const _RestoreDialog({required this.backup, required this.withSettings});
+
+  final Backup backup;
+  final bool withSettings;
+
+  @override
+  State<_RestoreDialog> createState() => _RestoreDialogState();
+}
+
+class _RestoreDialogState extends State<_RestoreDialog> {
+  late bool _withSettings = widget.withSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final backup = widget.backup;
+    final today = context.read<CalendarsModel>().today;
+    final t = context.text;
+    final soft = t.bodyMedium!.copyWith(color: context.shades.inkSoft);
+    const shown = 5;
+    final more = backup.calendars.length - shown;
+    final skipped = backup.unreadable;
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Restore this backup?'),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (backup.savedAt case final at?)
+            Text(
+              'Made on ${DateFormat('d MMMM yyyy').format(at)}',
+              style: soft,
+            ),
+          const SizedBox(height: 12),
+          if (backup.calendars.isEmpty)
+            const Text('It has no calendars in it.'),
+          for (final c in backup.calendars.take(shown))
+            Text(
+              c.titleOn(today),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.titleMedium,
+            ),
+          if (more > 0) Text('and $more more', style: soft),
+          if (skipped > 0) ...[
+            const SizedBox(height: 12),
+            Text(
+              '${plural(skipped, 'calendar')} in the file could not be read '
+              'and will be left out.',
+            ),
+          ],
+          const SizedBox(height: 12),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('Use its name, birthday and settings too'),
+            value: _withSettings,
+            onChanged: (v) => setState(() => _withSettings = v!),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: backup.calendars.isEmpty && !_withSettings
+              ? null
+              : () => Navigator.pop(context, _withSettings),
+          child: const Text('Restore'),
         ),
       ],
     );

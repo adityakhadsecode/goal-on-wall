@@ -75,6 +75,7 @@ Pick one of ten colour sets or colour each part yourself. The artwork stays clea
 - **The editor** keeps details, style, colour and layout on one screen, with the lock screen always in view.
 - **Year & life** maps the year by day, with your deadlines marked, and your life by week.
 - **Five wall colours**, each light and dark.
+- **Backup** saves your calendars and settings to a file you keep, and restores them on another phone.
 
 ### On your home screen too
 
@@ -100,7 +101,7 @@ Needs Android 7.0 or newer. The app is in beta.
 > Some phones stop background work to save power. If the wallpaper falls behind, open **Settings**, then **Battery use**, and allow it.
 
 > [!IMPORTANT]
-> Versions 1.11 and older were signed with different keys, so Android cannot update them. Uninstall the old version first. That deletes its calendars, so write down any names and dates you want to keep.
+> Versions 1.11 and older were signed with different keys, so Android cannot update them. Uninstall the old version first. That deletes its calendars, so write down any names and dates you want to keep. (Those versions have no backup.)
 
 ## Build it yourself
 
@@ -150,7 +151,6 @@ packages/goal_on_wall_android/    Sets the wallpaper and draws the widget, in Ja
 
 ## Roadmap
 
-- [ ] Back up and restore calendars
 - [ ] iOS, through Shortcuts
 
 Something missing or broken? [Open an issue](https://github.com/adityakhadsecode/goal-on-wall/issues).

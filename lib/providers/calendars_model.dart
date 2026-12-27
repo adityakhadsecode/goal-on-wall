@@ -215,6 +215,23 @@ class CalendarsModel extends ChangeNotifier {
     if (redrawAfter) await redraw();
   }
 
+  /// Adds calendars from a backup after the ones already here, and returns how
+  /// many were new. Nothing is replaced: one that was changed since the backup
+  /// was made comes back next to the changed one.
+  Future<int> restore(List<WallCalendar> backup) async {
+    final ids = {for (final c in _calendars) c.id};
+    final added = [
+      for (final c in backup)
+        if (!_calendars.any(c.sameContent))
+          ids.add(c.id) ? c : c.copyWith(id: CalendarStore.newId()),
+    ];
+    if (added.isEmpty) return 0;
+    _calendars = [..._calendars, ...added];
+    notifyListeners();
+    await CalendarStore.saveCalendars(_calendars);
+    return added.length;
+  }
+
   Future<void> duplicate(WallCalendar c) async {
     final i = _calendars.indexWhere((x) => x.id == c.id);
     final copy = c.copyWith(
