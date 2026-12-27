@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/background_task.dart';
+import '../services/backup.dart';
 import '../services/user_prefs.dart';
 import '../theme/wall_paint.dart';
 
@@ -57,5 +58,18 @@ class SettingsModel extends ChangeNotifier {
     notifyListeners();
     await UserPrefs.saveDailyRefresh(on);
     await (on ? DailyRefresh.start() : DailyRefresh.stop());
+  }
+
+  /// Takes over the settings in a backup. What it does not mention stays.
+  Future<void> restore(Backup backup) async {
+    if (backup.name.isNotEmpty) await setName(backup.name);
+    if (backup.birthDate != null) await setBirthDate(backup.birthDate);
+    if (backup.paint != null) await setPaint(WallPaint.named(backup.paint));
+    final mode = ThemeMode.values.asNameMap()[backup.appearance];
+    if (mode != null) await setAppearance(mode);
+    final refresh = backup.dailyRefresh;
+    if (refresh != null && refresh != _dailyRefresh) {
+      await setDailyRefresh(refresh);
+    }
   }
 }

@@ -31,4 +31,23 @@ class GoalOnWallAndroid {
   /// Asks the home screen to add the widget. It shows its own dialog.
   static Future<bool> pinWidget() async =>
       await _channel.invokeMethod<bool>('pinWidget') ?? false;
+
+  /// Lets the person choose where to save [bytes]. False when they back out.
+  /// Throws a [PlatformException] when it could not be written.
+  static Future<bool> saveFile(
+    Uint8List bytes, {
+    required String name,
+    required String mimeType,
+  }) async =>
+      await _channel.invokeMethod<bool>('saveFile', {
+        'bytes': bytes,
+        'name': name,
+        'mimeType': mimeType,
+      }) ??
+      false;
+
+  /// Lets the person choose a file and reads it. Null when they back out.
+  /// Throws a [PlatformException] when it cannot be read or is far too large.
+  static Future<Uint8List?> openFile() =>
+      _channel.invokeMethod<Uint8List>('openFile');
 }

@@ -2,6 +2,10 @@
 
 Builds are on the [releases page](https://github.com/adityakhadsecode/goal-on-wall/releases).
 
+## Unreleased
+
+- **Back up and restore**, in Settings. Saves your calendars, name, birthday and settings to a file you choose the place for. Restoring adds to the calendars you have and never replaces one. The app still has no internet or storage permission.
+
 ## v2.0.0-beta (2026-12-26)
 
 A new interface, and a rebuilt core underneath it.

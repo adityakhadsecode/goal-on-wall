@@ -6,6 +6,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.os.Build;
 import io.flutter.embedding.engine.plugins.FlutterPlugin;
+import io.flutter.embedding.engine.plugins.activity.ActivityAware;
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding;
 import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
@@ -13,8 +15,11 @@ import io.flutter.plugin.common.StandardMethodCodec;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 
-/** Sets the wallpaper and feeds the home-screen widget. */
-public class GoalOnWallPlugin implements FlutterPlugin, MethodChannel.MethodCallHandler {
+/** Sets the wallpaper, feeds the home-screen widget, and saves and opens backups. */
+public class GoalOnWallPlugin
+        implements FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler {
+    private final FilePicker files = new FilePicker();
+    private ActivityPluginBinding activity;
     private Context context;
     private MethodChannel channel;
 
@@ -39,6 +44,31 @@ public class GoalOnWallPlugin implements FlutterPlugin, MethodChannel.MethodCall
     }
 
     @Override
+    public void onAttachedToActivity(ActivityPluginBinding binding) {
+        activity = binding;
+        files.attach(binding.getActivity());
+        binding.addActivityResultListener(files);
+    }
+
+    @Override
+    public void onReattachedToActivityForConfigChanges(ActivityPluginBinding binding) {
+        onAttachedToActivity(binding);
+    }
+
+    @Override
+    public void onDetachedFromActivityForConfigChanges() {
+        activity.removeActivityResultListener(files);
+        activity = null;
+        files.detach();
+    }
+
+    @Override
+    public void onDetachedFromActivity() {
+        onDetachedFromActivityForConfigChanges();
+        files.cancel();
+    }
+
+    @Override
     public void onMethodCall(MethodCall call, MethodChannel.Result result) {
         try {
             switch (call.method) {
@@ -60,6 +90,16 @@ public class GoalOnWallPlugin implements FlutterPlugin, MethodChannel.MethodCall
                     break;
                 case "pinWidget":
                     result.success(canPinWidget(context) && pinWidget(context));
+                    break;
+                case "saveFile":
+                    files.save(
+                            call.argument("bytes"),
+                            call.argument("name"),
+                            call.argument("mimeType"),
+                            result);
+                    break;
+                case "openFile":
+                    files.open(result);
                     break;
                 default:
                     result.notImplemented();

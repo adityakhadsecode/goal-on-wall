@@ -345,6 +345,9 @@ class WallCalendar {
         : const WallpaperLook(),
   );
 
+  /// The same in everything but its id.
+  bool sameContent(WallCalendar other) => copyWith(id: other.id) == other;
+
   @override
   bool operator ==(Object other) =>
       other is WallCalendar &&
