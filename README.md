@@ -100,7 +100,7 @@ Needs Android 7.0 or newer. The app is in beta.
 > Some phones stop background work to save power. If the wallpaper falls behind, open **Settings**, then **Battery use**, and allow it.
 
 > [!IMPORTANT]
-> Versions 1.10 and older were signed with a different key, so Android cannot update them. Uninstall the old version first. That deletes its calendars, so write down any names and dates you want to keep.
+> Versions 1.11 and older were signed with different keys, so Android cannot update them. Uninstall the old version first. That deletes its calendars, so write down any names and dates you want to keep.
 
 ## Build it yourself
 

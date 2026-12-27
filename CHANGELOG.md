@@ -4,7 +4,9 @@ Builds are on the [releases page](https://github.com/adityakhadsecode/goal-on-wa
 
 ## v2.0.0-beta (2026-12-26)
 
-A new interface, and a rebuilt core underneath it. Saved calendars, settings and the active wallpaper carry over from 1.11.
+A new interface, and a rebuilt core underneath it.
+
+**Updating from 1.11 or older:** uninstall the old version first, which deletes its calendars. Those versions were signed with different keys, so Android cannot install this one over them.
 
 **New**
 
